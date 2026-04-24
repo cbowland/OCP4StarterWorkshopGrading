@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workshop-grader
+  namespace: workshop-grading
+  labels:
+    app: workshop-grader
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: workshop-grader
+  template:
+    metadata:
+      labels:
+        app: workshop-grader
+    spec:
+      serviceAccountName: grader-sa
+      containers:
+        - name: grader
+          image: quay.io/cbowland/ocp4-workshop-grader:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CONFIG_PATH
+              value: /config/config.yaml
+            - name: MODULES_CONFIG_PATH
+              value: /config/modules.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap:
+            name: grader-config

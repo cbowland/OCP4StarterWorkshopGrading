@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OCP 4 John Henley Memorial Workshop Grading Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1923;
+    --card: #1a2634;
+    --border: #2a3a4a;
+    --text: #e0e6ed;
+    --muted: #7a8a9a;
+    --green: #00e676;
+    --green-dim: #00e67633;
+    --red: #ff5252;
+    --red-dim: #ff525233;
+    --gold: #ffd740;
+    --blue: #448aff;
+    --blue-dim: #448aff22;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #162231 0%, var(--bg) 100%);
+  }
+
+  .header h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+  }
+
+  .header h1 span { color: var(--blue); }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .refresh-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .refresh-toggle input { display: none; }
+
+  .toggle-track {
+    width: 36px;
+    height: 20px;
+    background: var(--border);
+    border-radius: 10px;
+    position: relative;
+    transition: background 0.2s;
+  }
+
+  .refresh-toggle input:checked + .toggle-track { background: var(--green); }
+
+  .toggle-track::after {
+    content: '';
+    width: 16px;
+    height: 16px;
+    background: white;
+    border-radius: 50%;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: transform 0.2s;
+  }
+
+  .refresh-toggle input:checked + .toggle-track::after { transform: translateX(16px); }
+
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    padding: 20px 32px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+
+  .stat-card .label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .stat-card .value {
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+
+  .stat-card .value.green { color: var(--green); }
+
+  .progress-bar-bg {
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+    background: linear-gradient(90deg, var(--blue), var(--green));
+  }
+
+  .module-bars {
+    padding: 0 32px 20px;
+  }
+
+  .module-bars h2 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .module-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+  }
+
+  .module-bar-label {
+    width: 220px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .module-bar-track {
+    flex: 1;
+    height: 18px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .module-bar-value {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+    background: linear-gradient(90deg, var(--blue), var(--green));
+    min-width: 0;
+  }
+
+  .module-bar-count {
+    width: 50px;
+    text-align: right;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .leaderboard {
+    padding: 0 32px 32px;
+  }
+
+  .leaderboard h2 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .lb-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .lb-table th {
+    text-align: left;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .lb-table th:hover { color: var(--text); }
+
+  .lb-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.85rem;
+    vertical-align: middle;
+  }
+
+  .lb-table tr.user-row { cursor: pointer; transition: background 0.15s; }
+  .lb-table tr.user-row:hover { background: var(--blue-dim); }
+
+  .lb-table tr.first-place {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+
+  @keyframes glow {
+    from { background: transparent; }
+    to { background: #ffd74010; }
+  }
+
+  .rank-cell { width: 50px; text-align: center; }
+  .rank-icon { font-size: 1.1rem; }
+
+  .user-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .user-progress-bar {
+    width: 120px;
+    height: 8px;
+    background: var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .user-progress-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+  }
+
+  .pct-100 { background: var(--gold); }
+  .pct-high { background: var(--green); }
+  .pct-mid { background: var(--blue); }
+  .pct-low { background: var(--red); }
+
+  .user-pct {
+    font-size: 0.8rem;
+    width: 45px;
+    text-align: right;
+    font-weight: 600;
+  }
+
+  .module-icon {
+    text-align: center;
+    font-size: 0.9rem;
+  }
+
+  .detail-row { display: none; }
+  .detail-row.open { display: table-row; }
+
+  .detail-cell {
+    padding: 16px 12px 16px 60px;
+    background: var(--card);
+  }
+
+  .detail-module {
+    margin-bottom: 12px;
+  }
+
+  .detail-module-header {
+    font-weight: 600;
+    font-size: 0.85rem;
+    margin-bottom: 6px;
+  }
+
+  .detail-check {
+    font-size: 0.8rem;
+    padding: 3px 0;
+    color: var(--muted);
+  }
+
+  .detail-check .pass { color: var(--green); }
+  .detail-check .fail { color: var(--red); }
+
+  .empty-state {
+    text-align: center;
+    padding: 80px 32px;
+    color: var(--muted);
+  }
+
+  .empty-state .icon { font-size: 3rem; margin-bottom: 16px; }
+  .empty-state p { font-size: 0.9rem; }
+
+  .loading {
+    text-align: center;
+    padding: 80px 32px;
+    color: var(--muted);
+  }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--border);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-banner {
+    background: var(--red-dim);
+    border: 1px solid var(--red);
+    color: var(--red);
+    padding: 12px 32px;
+    font-size: 0.8rem;
+    display: none;
+  }
+
+  .error-banner.show { display: block; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1><span>OCP 4</span> John Henley Memorial Workshop Grading Dashboard</h1>
+    <div class="header-controls">
+      <span id="lastUpdated">Loading...</span>
+      <label class="refresh-toggle">
+        Auto-refresh
+        <input type="checkbox" id="autoRefresh" checked>
+        <div class="toggle-track"></div>
+      </label>
+    </div>
+  </div>
+
+  <div id="errorBanner" class="error-banner"></div>
+  <div id="content">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p>Connecting to cluster...</p>
+    </div>
+  </div>
+
+<script>
+(function() {
+  let refreshInterval = 30;
+  let timer = null;
+  let moduleConfig = [];
+  let lastData = null;
+  let sortKey = 'rank';
+  let sortAsc = true;
+
+  async function init() {
+    try {
+      const cfgResp = await fetch('/api/config');
+      const cfg = await cfgResp.json();
+      moduleConfig = cfg.modules || [];
+      refreshInterval = cfg.refresh_interval_seconds || 30;
+    } catch(e) {
+      moduleConfig = [];
+    }
+    await fetchGrades();
+    startAutoRefresh();
+    document.getElementById('autoRefresh').addEventListener('change', function() {
+      if (this.checked) startAutoRefresh(); else stopAutoRefresh();
+    });
+  }
+
+  function startAutoRefresh() {
+    stopAutoRefresh();
+    timer = setInterval(fetchGrades, refreshInterval * 1000);
+  }
+
+  function stopAutoRefresh() {
+    if (timer) { clearInterval(timer); timer = null; }
+  }
+
+  async function fetchGrades() {
+    try {
+      const resp = await fetch('/api/grades');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      lastData = data;
+      hideError();
+      render(data);
+    } catch(e) {
+      showError('Failed to fetch grades: ' + e.message);
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorBanner');
+    el.textContent = msg;
+    el.classList.add('show');
+  }
+
+  function hideError() {
+    document.getElementById('errorBanner').classList.remove('show');
+  }
+
+  function render(data) {
+    const ts = new Date(data.timestamp);
+    document.getElementById('lastUpdated').textContent =
+      'Updated ' + ts.toLocaleTimeString();
+
+    const content = document.getElementById('content');
+    if (!data.users || data.users.length === 0) {
+      content.innerHTML = '<div class="empty-state"><div class="icon">&#128269;</div><p>No user namespaces found.<br>Waiting for participants...</p></div>';
+      return;
+    }
+
+    const s = data.summary;
+    let html = '';
+
+    // Summary cards
+    html += '<div class="summary-bar">';
+    html += statCard('Students', s.total_users, '');
+    html += statCard('Class Average', s.average_completion_pct + '%', 'green',
+      '<div class="progress-bar-bg"><div class="progress-bar-fill" style="width:' + s.average_completion_pct + '%"></div></div>');
+    const done = data.users.filter(u => u.completion_pct === 100).length;
+    html += statCard('Completed', done + ' / ' + s.total_users, '');
+    const modules_done = s.modules_summary.filter(m => m.completed_count === s.total_users).length;
+    html += statCard('Modules 100%', modules_done + ' / ' + s.modules_summary.length, '');
+    html += '</div>';
+
+    // Module progress bars
+    html += '<div class="module-bars"><h2>Module Completion</h2>';
+    for (const m of s.modules_summary) {
+      const pct = s.total_users > 0 ? Math.round((m.completed_count / s.total_users) * 100) : 0;
+      html += '<div class="module-bar-row">';
+      html += '<div class="module-bar-label">M' + m.module + ': ' + esc(m.name) + '</div>';
+      html += '<div class="module-bar-track"><div class="module-bar-value" style="width:' + pct + '%"></div></div>';
+      html += '<div class="module-bar-count">' + m.completed_count + '/' + s.total_users + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+
+    // Leaderboard
+    const users = sortUsers(data.users);
+    html += '<div class="leaderboard"><h2>Leaderboard</h2>';
+    html += '<table class="lb-table"><thead><tr>';
+    html += thSortable('rank', '#');
+    html += thSortable('username', 'User');
+    html += thSortable('completion_pct', 'Progress');
+    for (const m of s.modules_summary) {
+      html += '<th title="' + esc(m.name) + '" style="text-align:center">M' + m.module + '</th>';
+    }
+    html += '</tr></thead><tbody>';
+
+    users.forEach(function(u, idx) {
+      const rank = idx + 1;
+      const firstClass = rank === 1 ? ' first-place' : '';
+      const rankIcon = rank === 1 ? '&#127942;' : rank === 2 ? '&#129352;' : rank === 3 ? '&#129353;' : rank;
+      const pctClass = u.completion_pct === 100 ? 'pct-100' : u.completion_pct >= 70 ? 'pct-high' : u.completion_pct >= 40 ? 'pct-mid' : 'pct-low';
+
+      html += '<tr class="user-row' + firstClass + '" onclick="toggleDetail(\'' + esc(u.username) + '\')">';
+      html += '<td class="rank-cell"><span class="rank-icon">' + rankIcon + '</span></td>';
+      html += '<td>' + esc(u.username) + '</td>';
+      html += '<td><div class="user-progress">';
+      html += '<div class="user-progress-bar"><div class="user-progress-fill ' + pctClass + '" style="width:' + u.completion_pct + '%"></div></div>';
+      html += '<span class="user-pct">' + u.completion_pct + '%</span>';
+      html += '</div></td>';
+
+      for (const ms of s.modules_summary) {
+        const mod = u.modules.find(m => m.module === ms.module);
+        if (mod && mod.passed) {
+          html += '<td class="module-icon" style="color:var(--green)">&#10004;</td>';
+        } else {
+          html += '<td class="module-icon" style="color:var(--red)">&#10008;</td>';
+        }
+      }
+      html += '</tr>';
+
+      // Detail row
+      html += '<tr class="detail-row" id="detail-' + esc(u.username) + '"><td class="detail-cell" colspan="' + (3 + s.modules_summary.length) + '">';
+      for (const mod of u.modules) {
+        const icon = mod.passed ? '<span class="pass">&#10004;</span>' : '<span class="fail">&#10008;</span>';
+        html += '<div class="detail-module">';
+        html += '<div class="detail-module-header">' + icon + ' Module ' + mod.module + ': ' + esc(mod.name) + '</div>';
+        for (const c of mod.checks) {
+          const cIcon = c.passed ? '<span class="pass">&#10004;</span>' : '<span class="fail">&#10008;</span>';
+          html += '<div class="detail-check">' + cIcon + ' ' + esc(c.description) + ' &mdash; ' + esc(c.details) + '</div>';
+        }
+        html += '</div>';
+      }
+      html += '</td></tr>';
+    });
+
+    html += '</tbody></table></div>';
+    content.innerHTML = html;
+  }
+
+  function statCard(label, value, cls, extra) {
+    return '<div class="stat-card"><div class="label">' + label + '</div><div class="value ' + cls + '">' + value + '</div>' + (extra || '') + '</div>';
+  }
+
+  function thSortable(key, label) {
+    const arrow = sortKey === key ? (sortAsc ? ' &#9650;' : ' &#9660;') : '';
+    return '<th onclick="setSort(\'' + key + '\')">' + label + arrow + '</th>';
+  }
+
+  function sortUsers(users) {
+    const sorted = [...users];
+    sorted.sort(function(a, b) {
+      let va, vb;
+      if (sortKey === 'rank' || sortKey === 'completion_pct') {
+        va = a.completion_pct; vb = b.completion_pct;
+        const result = sortKey === 'rank' ? (vb - va) : (sortAsc ? va - vb : vb - va);
+        return result || a.username.localeCompare(b.username);
+      }
+      va = a[sortKey] || ''; vb = b[sortKey] || '';
+      return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+    });
+    return sorted;
+  }
+
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  window.toggleDetail = function(username) {
+    const el = document.getElementById('detail-' + username);
+    if (el) el.classList.toggle('open');
+  };
+
+  window.setSort = function(key) {
+    if (sortKey === key) sortAsc = !sortAsc;
+    else { sortKey = key; sortAsc = true; }
+    if (lastData) render(lastData);
+  };
+
+  init();
+})();
+</script>
+</body>
+</html>

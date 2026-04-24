@@ -1,0 +1,14 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: workshop-grader
+  namespace: workshop-grading
+spec:
+  to:
+    kind: Service
+    name: workshop-grader
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
